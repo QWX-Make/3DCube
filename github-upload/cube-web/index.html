@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 魔方求解器</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="arrows"></canvas>
+    <button id="mirror-overlay" title="切换 普通 / 镜面 魔方">镜面</button>
+    <div id="facehints"></div>
+    <div id="subtitle"></div>
+    <div id="toast"></div>
+  </div>
+
+  <aside id="panel">
+    <h1>3D 魔方求解器</h1>
+
+    <section class="sect">
+      <div class="row" id="main-row">
+        <button id="scramble">打乱</button>
+        <button id="solve" class="primary">求解</button>
+        <button id="reset" title="复原到初始状态">复原</button>
+      </div>
+    </section>
+
+    <section class="sect" id="play-sect">
+      <div id="ctrl-row">
+        <button id="prev" class="ctrl" disabled title="上一步">⏮</button>
+        <button id="playpause" class="ctrl play" disabled title="播放 / 暂停（空格）">▶</button>
+        <button id="next2" class="ctrl" disabled title="下一步">⏭</button>
+        <span class="spacer"></span>
+        <button id="stop" class="ctrl" disabled title="终止演示">⏹</button>
+      </div>
+      <div class="row" id="sol-row">
+        <span id="sol-hint">解法</span>
+        <button id="sol1" class="sol-btn" disabled title="min2phase（近最优）">1</button>
+        <button id="sol2" class="sol-btn" disabled title="层先法">2</button>
+        <button id="sol3" class="sol-btn" disabled title="CFOP">3</button>
+        <button id="sol4" class="sol-btn" disabled title="桥式（简化版）">4</button>
+      </div>
+    </section>
+
+    <details class="acc" id="acc-moves">
+      <summary>手动转动</summary>
+      <div class="row moves" id="moves"></div>
+    </details>
+
+    <details class="acc" id="acc-display">
+      <summary>显示与配色</summary>
+      <div class="legend" id="legend"></div>
+      <div class="row" id="theme-row">
+        <button id="theme-std" class="theme on" title="标准配色">标准</button>
+        <button id="theme-half" class="theme" title="半亮：降低饱和度，久看不刺眼">半亮</button>
+      </div>
+      <div class="row" id="mirror-color-row" style="display:none">
+        <label for="mirror-color">镜面颜色</label>
+        <input type="color" id="mirror-color" value="#4e7e9a">
+      </div>
+      <div class="row" id="rate-row">
+        <label for="rate">语速</label>
+        <select id="rate">
+          <option value="normal">原语速</option>
+          <option value="slow">慢</option>
+          <option value="mid">默认</option>
+          <option value="slower">很慢</option>
+        </select>
+      </div>
+    </details>
+
+    <details class="acc" id="acc-advanced">
+      <summary>更多</summary>
+      <div class="row">
+        <button id="demo" title="重播当前选中的解法">演示</button>
+        <button id="paint" title="自定义填色">填色</button>
+        <label class="chk"><input type="checkbox" id="voice-on" checked> 语音</label>
+      </div>
+      <div class="row">
+        <button id="save-state" title="把当前局面存进浏览器">保存局面</button>
+        <button id="load-state" title="载入上次保存的局面">载入局面</button>
+      </div>
+      <div class="row" id="ab-row">
+        <button id="ab-a" title="把当前局面设为起点 A">设 A</button>
+        <button id="ab-b" title="把当前局面设为终点 B">设 B</button>
+        <button id="ab-go" title="求 A→B 的解法并演示">A→B</button>
+      </div>
+      <div class="ab-status" id="ab-status">A：未设 · B：未设</div>
+      <div class="row rate-row2">
+        <label for="speak-rate">语速</label>
+        <input type="range" id="speak-rate" min="0.6" max="1.6" step="0.05" value="1">
+        <span id="speak-rate-val">1.00×</span>
+      </div>
+    </details>
+
+    <div id="status">就绪 · 拖拽旋转视角</div>
+    <textarea id="solution" hidden></textarea>
+  </aside>
+</div>
+
+<!-- 填色浮层：先选颜色，再点格子；也支持按住鼠标拖动连续填 -->
+<div id="color-editor" class="hidden">
+  <div class="ce-box">
+    <div class="ce-head">
+      <span>填色：先在下面选颜色，再点展开图里的格子</span>
+      <button id="ce-close" class="ce-x">×</button>
+    </div>
+
+    <div class="ce-net">
+      <div class="ce-msg" id="ce-msg"></div>
+      <div class="ce-face" data-face="U" style="grid-area:u"></div>
+      <div class="ce-face" data-face="L" style="grid-area:l"></div>
+      <div class="ce-face" data-face="F" style="grid-area:f"></div>
+      <div class="ce-face" data-face="R" style="grid-area:r"></div>
+      <div class="ce-face" data-face="B" style="grid-area:b"></div>
+      <div class="ce-face" data-face="D" style="grid-area:d"></div>
+    </div>
+
+    <div class="ce-palette" id="ce-palette"></div>
+
+    <div class="ce-actions">
+      <span class="ce-hint" id="ce-hint">已选颜色：白</span>
+      <button id="ce-solved">设为已还原</button>
+      <button id="ce-apply">应用到魔方</button>
+      <button id="ce-cancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全部本地引用，不依赖外网 -->
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="app.js?v=r12"></script>
+</body>
+</html>
