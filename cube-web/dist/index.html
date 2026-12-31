@@ -7,16 +7,16 @@
 <meta name="theme-color" content="#0e1016">
 <title>3D 魔方求解器</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <div id="app">
   <div id="view">
     <canvas id="arrows"></canvas>
-    <button id="mirror-overlay" title="切换 普通 / 镜面 魔方">镜面</button>
+    <button id="mirror-overlay" type="button" aria-pressed="false" title="切换 普通 / 镜面 魔方">镜面</button>
     <div id="facehints"></div>
     <div id="subtitle"></div>
-    <div id="toast"></div>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
     <aside id="panel">
@@ -28,7 +28,7 @@
       <p class="tagline">打乱 · 求解 · 演示 · 自定义状态</p>
     </header>
 
-    <div id="status" role="status" aria-live="polite">就绪 · 拖拽旋转视角</div>
+    <div id="status" role="status" aria-live="polite" data-tone="info">就绪 · 拖拽旋转视角</div>
 
     <section class="sect" id="main-sect" aria-labelledby="main-heading">
       <h2 id="main-heading">操作</h2>
@@ -73,8 +73,8 @@
       <summary>显示与配色</summary>
       <div class="legend" id="legend"></div>
       <div class="row" id="theme-row">
-        <button id="theme-std" class="theme on" title="标准配色">标准</button>
-        <button id="theme-half" class="theme" title="半亮：降低饱和度，久看不刺眼">半亮</button>
+        <button id="theme-std" type="button" class="theme on" aria-pressed="true" title="标准配色">标准</button>
+        <button id="theme-half" type="button" class="theme" aria-pressed="false" title="半亮：降低饱和度，久看不刺眼">半亮</button>
       </div>
       <div class="row" id="mirror-color-row" style="display:none">
         <label for="mirror-color">镜面颜色</label>
@@ -135,6 +135,6 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
-<script type="module" src="app.js?v=r28"></script>
+<script type="module" src="app.js?v=r29"></script>
 </body>
 </html>

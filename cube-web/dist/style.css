@@ -999,3 +999,265 @@ body.fill-mode #toast { display: none !important; }
   .fill-msg { top: auto; bottom: calc(54dvh + 10px); left: 10px; right: 10px; padding: 9px 12px; font-size: 12px; }
   #fill-exit { top: 8px; right: 8px; min-height: 38px; }
 }
+
+/* ==========================================================================
+   2026-12-31 · feedback + surface polish
+   保留 3D 左 / 控制右的原布局与全部交互入口；本轮只收紧颜色、层级与反馈：
+   - 低装饰高对比的冷灰表面，单一蓝色实心主操作，移除主按钮渐变与发光；
+   - hover / pressed / focus-visible / disabled / selected / loading 各司其职；
+   - 状态条按 信息 / 正在处理 / 成功 / 错误 改变颜色与圆点，而不仅换文案。
+   ========================================================================== */
+
+:root {
+  --bg: #0a0d12;
+  --bg-2: #11161d;
+  --card: #151c26;
+  --card-2: #1b2533;
+  --line: #252f3d;
+  --line-2: #35445a;
+  --text: #f2f5f9;
+  --text-dim: #aebacc;
+  --text-mute: #8795a9;
+  --accent: #4c8dff;
+  --accent-2: #3976e8;
+  --success: #3dbf88;
+  --danger: #f06a6a;
+  --radius: 12px;
+  --control-radius: 9px;
+}
+
+body { background: var(--bg); }
+#view { background: var(--bg); }
+#app { max-width: 1440px; }
+
+@media (min-width: 769px) {
+  #panel {
+    width: clamp(352px, 28vw, 412px);
+    gap: 14px;
+    padding-top: 24px;
+    padding-bottom: 20px;
+  }
+  .sect { padding: 16px; gap: 12px; }
+  h1 { font-size: 23px; }
+  .tagline { font-size: 12.5px; }
+}
+
+/* ---- 表面：卡片只做分组，不再用整块渐变/发光争夺注意力 ---- */
+.sect {
+  background: var(--card);
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+#main-sect { background: var(--card); border-color: var(--line); }
+#main-sect h2 { color: var(--text-dim); }
+
+/* ---- 状态条：颜色跟随真实状态，圆点在 busy 时轻轻呼吸 ---- */
+#status {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--text-dim);
+  border-radius: 10px;
+}
+/* 面板是纵向 flex + 滚动区：子项不收缩，长状态文案换行后把内容往下推，不能被压扁。 */
+#panel > * { flex-shrink: 0; }
+#status::before {
+  background: var(--accent);
+  box-shadow: none;
+}
+#status[data-tone="busy"] {
+  background: rgba(76, 141, 255, .08);
+  border-color: rgba(76, 141, 255, .26);
+  color: #c7dbff;
+}
+#status[data-tone="busy"]::before { animation: statusBreath 1.25s ease-in-out infinite; }
+#status[data-tone="success"] {
+  background: rgba(61, 191, 136, .07);
+  border-color: rgba(61, 191, 136, .25);
+  color: #c4eedb;
+}
+#status[data-tone="success"]::before { background: var(--success); }
+#status[data-tone="error"] {
+  background: rgba(240, 106, 106, .075);
+  border-color: rgba(240, 106, 106, .32);
+  color: #ffcbc7;
+}
+#status[data-tone="error"]::before { background: var(--danger); }
+@keyframes statusBreath {
+  0%, 100% { opacity: .55; transform: scale(.82); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+/* ---- 控件：统一的抬起、按下、焦点和禁用反馈 ---- */
+button {
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: var(--control-radius);
+  border-color: var(--line-2);
+  background: var(--card-2);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+  transition:
+    background-color var(--dur-ui) var(--ease-out),
+    border-color var(--dur-ui) var(--ease-out),
+    color var(--dur-ui) var(--ease-out),
+    box-shadow var(--dur-ui) var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 唯一实心蓝主操作：纯色，不用渐变和泛光 */
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .18),
+    0 1px 2px rgba(0, 0, 0, .3);
+}
+
+/* 桌面端才有 hover：触屏不残留“幽灵悬停” */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: #202b39;
+    border-color: #485a72;
+  }
+  button.primary:hover:not(:disabled) {
+    background: #5b99ff;
+    border-color: #5b99ff;
+  }
+  .sol-btn:hover:not(:disabled) { border-color: #536985; }
+  .acc > summary:hover { color: var(--text); }
+  #mirror-overlay:hover:not(.on) { background: #1b2534; border-color: #3b4c64; }
+  #mirror-overlay.on:hover { background: #9e7720; border-color: #d5a93a; }
+}
+
+/* 按下必须是即时的：短时缩放 + 下压一像素 + 内阴影，松手回弹由 transition 收尾 */
+button:not(:disabled):active {
+  background: #182230;
+  border-color: #3e5068;
+  transform: translateY(1px) scale(.985);
+  transition-duration: 45ms;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .24);
+}
+button.primary:not(:disabled):active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+/* 所有可点击文字/图标在键盘下都有同样的清晰焦点 */
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible,
+#mirror-overlay:focus-visible {
+  outline: 2px solid #8eb8ff;
+  outline-offset: 2px;
+}
+
+/* 44px 起点：桌面的播放三键之前只有 40px，这里补齐 */
+.ctrl { min-width: 44px; min-height: 44px; border-radius: 10px; }
+#mirror-overlay { min-width: 44px; min-height: 44px; }
+
+/* 播放键：没有解法时只是低权重占位；有解法/播放中才点亮，但仍低于实心主按钮 */
+.ctrl.play {
+  background: rgba(76, 141, 255, .10);
+  border-color: rgba(76, 141, 255, .30);
+  color: #c6d8f5;
+  box-shadow: none;
+}
+.ctrl.play:not(:disabled) {
+  background: rgba(76, 141, 255, .22);
+  border-color: rgba(76, 141, 255, .64);
+  color: #ecf3ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.ctrl.play:not(:disabled):hover {
+  background: rgba(76, 141, 255, .34);
+  border-color: rgba(76, 141, 255, .84);
+  color: #fff;
+}
+.ctrl.play:not(:disabled):active {
+  background: rgba(76, 141, 255, .26);
+  border-color: rgba(76, 141, 255, .70);
+}
+
+/* 解法生成后，主操作从「求解」让位给「播放」：此刻只有播放是实心主按钮 */
+.ctrl.play.is-next:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .18),
+    0 1px 2px rgba(0, 0, 0, .3);
+}
+@media (hover: hover) {
+  .ctrl.play.is-next:not(:disabled):hover {
+    background: #5b99ff;
+    border-color: #5b99ff;
+    color: #fff;
+  }
+}
+.ctrl.play.is-next:not(:disabled):active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+/* 选中态：淡底 + 底部强调线，不再叠外发光 */
+.sol-btn.on {
+  border-color: rgba(76, 141, 255, .68);
+  color: var(--text);
+  background: rgba(76, 141, 255, .14);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.sol-btn.on .sol-num { color: #e4eeff; }
+.sol-btn.on .sol-name { color: #bcd4ff; }
+.theme.on {
+  border-color: rgba(76, 141, 255, .68);
+  color: #bcd4ff;
+  background: rgba(76, 141, 255, .14);
+}
+
+/* 镜面开启用暖色提示“正在看另一个模型”，但去掉渐变和泛光 */
+#mirror-overlay.on {
+  background: #8f6b1c;
+  border-color: #cba040;
+  color: #fff;
+  text-shadow: none;
+}
+
+/* 折叠行也属于按键：按下有反馈，展开箭头在 reduced-motion 下仍能转动 */
+.acc > summary:active { color: var(--text); transform: translateY(1px); }
+.acc > summary { transition: color var(--dur-ui) var(--ease-out), transform 80ms var(--ease-out); }
+
+/* ---- 求解中的加载态：按钮保留主色，文字前出现小旋转环 ---- */
+#solve.is-loading,
+#solve.is-loading:disabled {
+  opacity: 1;
+  cursor: progress;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transform: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+#solve.is-loading::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border: 2px solid rgba(255, 255, 255, .42);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: solveSpin .72s linear infinite;
+}
+@keyframes solveSpin { to { transform: rotate(360deg); } }

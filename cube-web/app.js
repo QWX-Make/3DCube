@@ -79,7 +79,7 @@ const solutionEl = document.getElementById('solution');
 
 /* ---------------- 场景 ---------------- */
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0d0d16);
+scene.background = new THREE.Color(0x0a0d12);
 
 // 温和的透视：fov 20° + 相机 16.6，透视强度 16.6/2.94 ≈ 5.6，和桌面版（850/154 ≈ 5.5）一致。
 // 用正交会显得"没有立体感"，用 32° 又会让边缘的箭头被压得很斜，20° 是两者的折中。
@@ -781,7 +781,19 @@ async function runMoves(moves, dur, onStep) {
   busy = false;
 }
 
-function setStatus(s) { statusEl.textContent = s; }
+/** 给状态条一个可着色的语义：错误红 / 进行中蓝 / 完成绿，其余保持中性。 */
+function statusTone(s) {
+  const text = String(s || '');
+  if (/通过/.test(text) && /0\s*失败/.test(text)) return 'success';
+  if (/失败|异常|错误|无法|非法|没有成功|未找到/.test(text)) return 'error';
+  if (/求解中|打乱中|打乱\s+\d+\/\d+|第\s*\d+\/\d+\s*步|正在|请稍候|请稍等|等待/.test(text)) return 'busy';
+  if (/完成|已生成|已复原|已记录|已保存|已载入|已切换|已暂停|已执行|已退出|已回到|已设为/.test(text)) return 'success';
+  return 'info';
+}
+function setStatus(s) {
+  statusEl.textContent = s;
+  statusEl.dataset.tone = statusTone(s);
+}
 
 /* ---------------- 语音 ---------------- */
 function moveToChinese(tok) {
@@ -948,6 +960,12 @@ document.getElementById('scramble').onclick = async () => {
   playerStop(false);
   clearMoveQueue();
   PLAYER.active = false;
+  // 新局面生成前，旧解法和它冻结的中心帧/快照都已失效。
+  solSet = [];
+  solBase = '';
+  solBaseSnap = null;
+  solFrameQuat = null;
+  currentSolIdx = -1;
   updatePlayerUI();
   const seq = randomScramble(20).split(' ');
   history.length = 0;
@@ -1095,6 +1113,10 @@ document.getElementById('solve').onclick = async () => {
   clearMoveQueue();
   if (isDemoActive()) { toast('演示进行中，请先点 ⏹ 终止再求解'); return; }
   solving = true;
+  const solveBtn = document.getElementById('solve');
+  solveBtn.disabled = true;
+  solveBtn.classList.add('is-loading');
+  solveBtn.setAttribute('aria-busy', 'true');
   try {
   // 不旋转模型：按当前中心帧把状态“读取为”标准中心坐标系的一份副本，再交给求解器。
   const frameAtSolve = centerFrameQuat();
@@ -1159,6 +1181,9 @@ document.getElementById('solve').onclick = async () => {
   setStatus(`已生成 ${solSet.length} 种解法：` + solSet.map((s, i) => `${i + 1}=${s.name}(${s.moves.length}步)`).join('，') + ' —— 请点 1/2/3/4 选择演示');
   } finally {
     solving = false;            // 释放互斥，防止连点造成并发求解
+    solveBtn.disabled = false;
+    solveBtn.classList.remove('is-loading');
+    solveBtn.removeAttribute('aria-busy');
   }
 };
 
@@ -1326,6 +1351,8 @@ function applyTheme(name) {
   applyColorTuning();
   if (themeStdBtn) themeStdBtn.classList.toggle('on', name === 'std');
   if (themeHalfBtn) themeHalfBtn.classList.toggle('on', name === 'half');
+  if (themeStdBtn) themeStdBtn.setAttribute('aria-pressed', String(name === 'std'));
+  if (themeHalfBtn) themeHalfBtn.setAttribute('aria-pressed', String(name === 'half'));
   try { localStorage.setItem('cube-web.theme', name); } catch (e) { /* ignore */ }
 }
 if (themeStdBtn) themeStdBtn.onclick = () => applyTheme('std');
@@ -1341,6 +1368,7 @@ if (mirrorOverlay) {
     mirrorMode = !mirrorMode;
     rebuildBodies();
     mirrorOverlay.classList.toggle('on', mirrorMode);
+    mirrorOverlay.setAttribute('aria-pressed', String(mirrorMode));
     mirrorOverlay.textContent = mirrorMode ? '普通模型' : '镜面模型';
     if (mirrorColorRow) mirrorColorRow.style.display = mirrorMode ? '' : 'none';
     setStatus(mirrorMode ? '已切换：镜面魔方（右上角可调颜色）' : '已切换：普通魔方');
@@ -1983,6 +2011,12 @@ document.getElementById('reset').onclick = () => {
   playerStop(false);
   clearMoveQueue();
   PLAYER.active = false;
+  // 复原也是新局面：清掉旧解法，主操作回到「求解」。
+  solSet = [];
+  solBase = '';
+  solBaseSnap = null;
+  solFrameQuat = null;
+  currentSolIdx = -1;
   updatePlayerUI();
   resetCubiesInPlace();
   history.length = 0;
@@ -2053,6 +2087,15 @@ function updatePlayerUI() {
     b.classList.toggle('on', !!solSet[i] && i === currentSolIdx);
   });
   if (solHint) solHint.textContent = solSet.length ? '解法：' : '解法选择：';
+  syncPrimaryAction();
+}
+
+/** 每一步只留一个实心主操作：有解法后让位给「播放」，打乱/复原/载入后再回到「求解」。 */
+function syncPrimaryAction() {
+  const solveBtn = document.getElementById('solve');
+  const readyToPlay = solSet.length > 0;
+  if (solveBtn) solveBtn.classList.toggle('primary', !readyToPlay);
+  if (playpauseBtn) playpauseBtn.classList.toggle('is-next', readyToPlay);
 }
 
 function setSolButtons() { updatePlayerUI(); }
