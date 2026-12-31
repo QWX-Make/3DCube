@@ -2319,6 +2319,26 @@ function replayDemo() {
 }
 document.getElementById('demo').onclick = replayDemo;
 
+// 液态玻璃按钮：指针所在处的一团柔和镜面高光。只写两个 CSS 变量，不改布局/状态。
+let glassPointerEl = null, glassPointerX = 0, glassPointerY = 0, glassPointerRaf = 0;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || !(e.target instanceof Element)) return;
+  const btn = e.target.closest('button:not(:disabled):not(.fill-sw):not(.ce-sw)');
+  if (!btn) return;
+  glassPointerEl = btn;
+  glassPointerX = e.clientX;
+  glassPointerY = e.clientY;
+  if (glassPointerRaf) return;
+  glassPointerRaf = requestAnimationFrame(() => {
+    glassPointerRaf = 0;
+    const el = glassPointerEl;
+    if (!el || !el.isConnected) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${(((glassPointerX - r.left) / Math.max(1, r.width)) * 100).toFixed(1)}%`);
+    el.style.setProperty('--my', `${(((glassPointerY - r.top) / Math.max(1, r.height)) * 100).toFixed(1)}%`);
+  });
+}, { passive: true });
+
 // 空格 = 播放 / 暂停
 addEventListener('keydown', e => {
   if (e.code === 'Escape' && fillOpen) { e.preventDefault(); fillExitClick(); return; }

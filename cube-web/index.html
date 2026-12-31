@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0e1016">
 <title>3D 魔方求解器</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="app">
@@ -109,32 +109,42 @@
 
 <!-- 填色工作区：模型保持可旋转可点涂；背景操作区模糊并禁用 -->
 <div id="fill-overlay" class="hidden" aria-hidden="true">
-  <div class="fill-msg" id="fill-msg" role="status" aria-live="polite"></div>
-  <button id="fill-exit" type="button" title="退出填色并丢弃草稿">退出填色</button>
-  <aside class="fill-side" aria-label="填色操作区">
-    <section class="fill-block fill-palette-block" aria-labelledby="fill-palette-title">
-      <h2 class="fill-kicker" id="fill-palette-title">取色</h2>
-      <div class="fill-palette" id="fill-palette"></div>
-      <p class="fill-tip">选颜色 → 直接点 3D 模型上的贴纸填色。拖动模型可旋转视角，中心块固定。</p>
-    </section>
-    <section class="fill-block fill-ab-block" aria-labelledby="fill-ab-title">
-      <h2 class="fill-kicker" id="fill-ab-title">A→B 点到群</h2>
-      <div class="fill-ab-status" id="fill-ab-status">A：未设 · B：未设</div>
-      <div class="fill-actions">
-        <button id="fill-set-a" type="button">设 A 态</button>
-        <button id="fill-set-b" type="button">设 B 态</button>
-        <button id="fill-ab-go" type="button">求 A→B 解法</button>
-        <button id="fill-apply" type="button" class="primary">填色应用到模型</button>
+  <div class="fill-frame">
+    <header class="fill-head">
+      <div class="fill-head-title">
+        <h2>填色工作区</h2>
+        <span class="fill-sub">选颜色 → 点模型贴纸 · 可设 A/B 点到群</span>
       </div>
-      <p class="fill-tip">「设 B 态」自动识别：无灰＝点状态；有灰＝约束态（灰必须整块）。「设 A 态」和「填色应用到模型」不能有灰格。</p>
-    </section>
-  </aside>
+      <button id="fill-exit" type="button" title="退出填色并丢弃草稿">退出填色</button>
+    </header>
+    <div class="fill-body">
+      <div class="fill-msg" id="fill-msg" role="status" aria-live="polite"></div>
+      <aside class="fill-side" aria-label="填色操作区">
+        <section class="fill-block fill-palette-block" aria-labelledby="fill-palette-title">
+          <h2 class="fill-kicker" id="fill-palette-title">取色</h2>
+          <div class="fill-palette" id="fill-palette"></div>
+          <p class="fill-tip">选颜色 → 直接点 3D 模型上的贴纸填色。拖动模型可旋转视角，中心块固定。</p>
+        </section>
+        <section class="fill-block fill-ab-block" aria-labelledby="fill-ab-title">
+          <h2 class="fill-kicker" id="fill-ab-title">A→B 点到群</h2>
+          <div class="fill-ab-status" id="fill-ab-status">A：未设 · B：未设</div>
+          <div class="fill-actions">
+            <button id="fill-set-a" type="button">设 A 态</button>
+            <button id="fill-set-b" type="button">设 B 态</button>
+            <button id="fill-ab-go" type="button">求 A→B 解法</button>
+            <button id="fill-apply" type="button" class="primary">填色应用到模型</button>
+          </div>
+          <p class="fill-tip">「设 B 态」自动识别：无灰＝点状态；有灰＝约束态（灰必须整块）。「设 A 态」和「填色应用到模型」不能有灰格。</p>
+        </section>
+      </aside>
+    </div>
+  </div>
 </div>
 
 <!-- 全部本地引用，不依赖外网 -->
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
-<script type="module" src="app.js?v=r30"></script>
+<script type="module" src="app.js?v=r31"></script>
 </body>
 </html>
