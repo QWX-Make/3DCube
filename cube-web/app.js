@@ -2329,26 +2329,107 @@ addEventListener('keydown', e => {
 });
 
 // 局面保存 / 载入（localStorage）
+// v2 同时保存普通模型的 facelets 与镜面模型所需的整副几何快照（每块的位置 / 朝向 / 贴纸）。
+// 旧版的 54 字符纯 facelets 仍可载入，但无法恢复旧版没记录过的镜面几何。
+const STATE_STORE_KEY = 'cube-web.state';
+const STATE_STORE_VERSION = 2;
+const FACELETS_RE = /^[URFDLB?]{54}$/;
+
+function serializeCubeState() {
+  return {
+    version: STATE_STORE_VERSION,
+    normal: { facelets: faceletsFromModel() },
+    mirror: {
+      cubies: cubies.map(c => ({
+        home: c.home.slice(),
+        pos: c.pos.slice(),
+        q: c.node.quaternion.toArray(),
+        stickers: c.stickers.slice(),
+      })),
+    },
+    savedAt: new Date().toISOString(),
+  };
+}
+
+/** 校验磁盘上的 JSON / 旧版纯 facelets，不合法就返回 null，绝不把半截数据装进模型。 */
+function parseCubeState(raw) {
+  if (!raw) return null;
+  if (raw.length === 54) {
+    return FACELETS_RE.test(raw) ? { version: 1, normal: { facelets: raw } } : null;
+  }
+  let d;
+  try { d = JSON.parse(raw); } catch { return null; }
+  if (!d || d.version !== STATE_STORE_VERSION || !d.normal) return null;
+  if (typeof d.normal.facelets !== 'string' || !FACELETS_RE.test(d.normal.facelets)) return null;
+  if (!d.mirror || !Array.isArray(d.mirror.cubies) || d.mirror.cubies.length !== cubies.length) return null;
+  const seen = new Set();
+  for (const r of d.mirror.cubies) {
+    if (!r || !Array.isArray(r.home) || r.home.length !== 3) return null;
+    if (r.home.some(v => !Number.isInteger(v) || Math.abs(v) > 1)) return null;
+    if (!Array.isArray(r.pos) || r.pos.length !== 3) return null;
+    if (r.pos.some(v => !Number.isInteger(v) || Math.abs(v) > 1)) return null;
+    if (!Array.isArray(r.q) || r.q.length !== 4 || r.q.some(v => !Number.isFinite(v))) return null;
+    const qn = Math.hypot(...r.q);
+    if (qn < 0.5 || qn > 1.5) return null;
+    if (!Array.isArray(r.stickers) || r.stickers.length !== 6) return null;
+    if (r.stickers.some(v => typeof v !== 'string' || !/^(?:[URFDLB?]|inner)$/.test(v))) return null;
+    const key = r.home.join(',');
+    if (seen.has(key)) return null;
+    seen.add(key);
+  }
+  for (const c of cubies) if (!seen.has(c.home.join(','))) return null;
+  return d;
+}
+
+/** 把 v2 保存的块记录还原成 restoreSnapshot 能接受的带 c 引用形式。 */
+function snapshotFromSavedState(d) {
+  const byHome = new Map(d.mirror.cubies.map(r => [r.home.join(','), r]));
+  return cubies.map(c => {
+    const r = byHome.get(c.home.join(','));
+    return {
+      c,
+      pos: r.pos.slice(),
+      q: new THREE.Quaternion(r.q[0], r.q[1], r.q[2], r.q[3]).normalize(),
+      stickers: r.stickers.slice(),
+    };
+  });
+}
+
 document.getElementById('save-state').onclick = () => {
   try {
-    localStorage.setItem('cube-web.state', faceletsFromModel());
-    setStatus('当前局面已保存到浏览器');
-    toast('局面已保存');
-  } catch (e) { setStatus('保存失败：' + e.message); }
+    localStorage.setItem(STATE_STORE_KEY, JSON.stringify(serializeCubeState()));
+    setStatus('当前局面已保存：普通模型 + 镜面模型');
+    toast('已保存普通与镜面局面');
+  } catch (e) { setStatus('保存失败：' + e.message); toast('局面保存失败'); }
 };
 document.getElementById('load-state').onclick = () => {
   if (busy) { setStatus('有转动动画正在进行，请先停止再载入局面'); toast('请先停止当前转动'); return; }
-  const fc = (() => { try { return localStorage.getItem('cube-web.state'); } catch { return null; } })();
-  if (!fc || fc.length !== 54) { setStatus('还没有保存过局面'); toast('没有已保存的局面'); return; }
+  if (solving) { setStatus('正在求解中，请等求解结束再载入局面'); toast('正在求解，请稍后再载入'); return; }
+  const raw = (() => { try { return localStorage.getItem(STATE_STORE_KEY); } catch { return null; } })();
+  if (!raw) { setStatus('还没有保存过局面'); toast('没有已保存的局面'); return; }
+  const saved = parseCubeState(raw);
+  if (!saved) { setStatus('保存的局面数据损坏，无法载入'); toast('保存的数据无效，请重新保存'); return; }
   playerStop(false);
-  loadFacelets(fc);
+  clearMoveQueue();
+  if (saved.version === 1) {
+    loadFacelets(saved.normal.facelets);
+  } else {
+    restoreSnapshot(snapshotFromSavedState(saved));
+  }
   history.length = 0;
   painted = false;
   solSet = [];
+  solBase = '';
+  solBaseSnap = null;
   solFrameQuat = null;
+  currentSolIdx = -1;
+  solutionText = '';
+  solutionEl.value = '';
   renderSolutions();
   setSolButtons();
-  setStatus('已载入保存的局面');
+  setStatus(saved.version === 1
+    ? '已载入旧版保存的普通局面；请重新保存一次以同时记录镜面状态'
+    : '已载入保存的局面（普通模型 + 镜面模型）');
   toast('已载入局面');
 };
 
@@ -2756,6 +2837,7 @@ try {
     pointB: () => pointB,
     moves: () => (solSet[0] && solSet[0].moves) || [],
     mirror: () => mirrorMode,
+    snapshot: () => serializeCubeState().mirror.cubies,
     quat: () => root.quaternion.toArray(),   // 视角四元数（只读，便于验证视角拖拽）
     fillOpen: () => fillOpen,
     swipeOn: () => swipeActive(),
