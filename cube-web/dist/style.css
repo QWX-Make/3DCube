@@ -837,6 +837,18 @@ input:focus-visible,
   pointer-events: none;
 }
 #fill-overlay.hidden { display: none; }
+#glass-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Chromium/Edge 支持用 SVG 位移图做 backdrop refraction；其它浏览器自动退回边缘高光版玻璃。 */
+.fill-frame.glass-refract {
+  -webkit-backdrop-filter: url(#glass-edge-refraction);
+  backdrop-filter: url(#glass-edge-refraction);
+}
 body.fill-mode { overflow: hidden; }
 body.fill-mode #panel {
   /* 填色时整块主面板已被填色玻璃侧栏接管，不再从玻璃后面透出重影文字。 */
@@ -1513,6 +1525,8 @@ button.primary:not(:disabled):active,
     linear-gradient(315deg, rgba(255, 255, 255, .035) 0%, transparent 18%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .34),
+    inset 1px 1px 0 rgba(147, 202, 255, .22),
+    inset -1px -1px 0 rgba(255, 187, 128, .16),
     inset 0 0 0 1px rgba(255, 255, 255, .045),
     inset 0 -1px 0 rgba(255, 255, 255, .055),
     inset 0 0 36px rgba(4, 10, 18, .22),
@@ -1528,6 +1542,28 @@ button.primary:not(:disabled):active,
   border-radius: inherit;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, .08) 0, transparent 110px);
+}
+.fill-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: .86;
+  background: conic-gradient(from 205deg at 50% 50%,
+    rgba(255, 255, 255, .05) 0deg,
+    rgba(134, 205, 255, .50) 48deg,
+    rgba(255, 255, 255, .10) 102deg,
+    rgba(255, 255, 255, .025) 160deg,
+    rgba(255, 177, 112, .30) 248deg,
+    rgba(255, 255, 255, .075) 304deg,
+    rgba(255, 255, 255, .05) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 .fill-head {
   position: relative;

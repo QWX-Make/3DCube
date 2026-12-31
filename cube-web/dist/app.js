@@ -1391,6 +1391,10 @@ const fillOverlay = document.getElementById('fill-overlay');
 const fillPalette = document.getElementById('fill-palette');
 const fillMsgEl = document.getElementById('fill-msg');
 const paintBtn = document.getElementById('paint');
+const fillFrameEl = fillOverlay.querySelector('.fill-frame');
+const glassEdgeMapEl = document.getElementById('glass-edge-map');
+const glassEdgeDisplaceEl = document.getElementById('glass-edge-displace');
+let glassRefractionKey = '';
 
 let paint = null;          // 当前填色草稿 { U:[9], R:[9], ... }，值可为 '?' = 未知
 let brush = 'U';           // 当前笔刷颜色（面字母；'?' = 灰）
@@ -1400,6 +1404,47 @@ const FILL_SWATCH_ORDER = [['U', '白'], ['D', '黄'], ['F', '蓝'], ['B', '绿'
 // 取色键的字面色（独立于主题调色/COL；QQ/X5 的强制暗色会把纯 CSS 白键做灰，
 // 所以每个键另带一个自绘 SVG <img> 色环，合成器反色管线对 <img> 会做二次校正）。
 const FILL_SWATCH_HEX = { U: '#ffffff', D: '#ffd400', F: '#2f6fd0', B: '#1fa35a', R: '#ff7a1a', L: '#d92f2f', '?': '#808080' };
+
+/**
+ * 生成圆角玻璃的折射位移图（R=水平、G=垂直）。中心中性，越靠边/角越向内部采样，
+ * 形成倒角玻璃把背景从边缘“折进来”的效果。只在 Chromium/Edge 生效；图按面板尺寸缓存。
+ */
+function updateGlassRefractionMap() {
+  if (!fillOpen || !fillFrameEl || !glassEdgeMapEl || !glassEdgeDisplaceEl) return;
+  // offsetWidth/Height 是不含弹入缩放 transform 的布局尺寸。
+  const w = fillFrameEl.offsetWidth, h = fillFrameEl.offsetHeight;
+  if (w < 8 || h < 8) return;
+  const key = w + 'x' + h;
+  if (key === glassRefractionKey) return;
+  const mw = Math.max(96, Math.round(w / 2)), mh = Math.max(96, Math.round(h / 2));
+  const c = document.createElement('canvas');
+  c.width = mw; c.height = mh;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(mw, mh);
+  const d = img.data;
+  for (let j = 0; j < mh; j++) {
+    const ny = ((j + 0.5) / mh) * 2 - 1;
+    for (let i = 0; i < mw; i++) {
+      const nx = ((i + 0.5) / mw) * 2 - 1;
+      // 超椭圆等值线贴合圆角矩形；中心较平，边缘与角逐渐增强，中心不发生位移。
+      const q = Math.pow(Math.pow(Math.abs(nx), 6) + Math.pow(Math.abs(ny), 6), 1 / 6);
+      const t = Math.pow(Math.min(1, q), 2.2);
+      const k = (j * mw + i) * 4;
+      d[k] = 127.5 - nx * t * 127.5;
+      d[k + 1] = 127.5 - ny * t * 127.5;
+      d[k + 2] = 128;
+      d[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  glassEdgeMapEl.setAttribute('href', c.toDataURL('image/png'));
+  glassEdgeDisplaceEl.setAttribute('scale', String(Math.max(20, Math.min(46, Math.min(w, h) * 0.042))));
+  fillFrameEl.classList.add('glass-refract');
+  glassRefractionKey = key;
+}
+if (typeof ResizeObserver === 'function' && fillFrameEl) {
+  new ResizeObserver(() => { if (fillOpen) requestAnimationFrame(updateGlassRefractionMap); }).observe(fillFrameEl);
+}
 
 function solvedPaint() {
   const o = {};
@@ -1879,6 +1924,7 @@ function openFillMode() {
   document.body.classList.add('fill-mode');
   fillOverlay.classList.remove('hidden');
   fillOverlay.setAttribute('aria-hidden', 'false');
+  updateGlassRefractionMap();
   refreshFillPalette();
   fillCurrentStateMessage('已进入填色 · 点模型贴纸改色');
   setStatus('填色模式：选颜色后点 3D 模型贴纸；拖动模型可旋转视角。');
