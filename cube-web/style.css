@@ -988,7 +988,7 @@ body.fill-mode #toast { display: none !important; }
 @media (max-width: 768px) {
   .swipe-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .swipe-toggle.on { color: var(--accent); border-color: rgba(79, 140, 255, .55); background: rgba(79, 140, 255, .12); }
-  body.swipe-mode #acc-moves { display: none; }
+  /* 滑动模式只隐去画布上的箭头/中心圆；侧栏的手动转动公式按钮继续可用。 */
   body.swipe-mode #arrows { display: none; }
 
   #fill-overlay { width: 95vw; height: 95dvh; }
