@@ -839,8 +839,9 @@ input:focus-visible,
 #fill-overlay.hidden { display: none; }
 body.fill-mode { overflow: hidden; }
 body.fill-mode #panel {
-  filter: blur(2.6px) brightness(.72);
-  opacity: .5;
+  /* 填色时整块主面板已被填色玻璃侧栏接管，不再从玻璃后面透出重影文字。 */
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   user-select: none;
 }
@@ -1493,7 +1494,6 @@ button.primary:not(:disabled):active,
 
 /* ---- 填色工作区：一整个矩形玻璃框，而不是只有右边一条 ---- */
 #fill-overlay {
-  --fill-glass-blur: 4px;   /* 模型上那层薄雾：想更清晰可降到 2–3px */
   width: min(95vw, 1444px);
   height: 95vh;
   height: 95dvh;
@@ -1507,14 +1507,15 @@ button.primary:not(:disabled):active,
   isolation: isolate;
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, .20);
+  /* 模型窗口必须清晰：磨砂只留在顶栏与侧栏，中央只保留非常轻的玻璃边光。 */
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, .16) 0%, rgba(16, 27, 46, .30) 25%, rgba(8, 15, 27, .27) 72%, rgba(255, 255, 255, .04) 100%);
-  -webkit-backdrop-filter: blur(var(--fill-glass-blur)) saturate(128%);
-  backdrop-filter: blur(var(--fill-glass-blur)) saturate(128%);
+    linear-gradient(135deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .015) 13%, transparent 25%),
+    linear-gradient(315deg, rgba(255, 255, 255, .035) 0%, transparent 18%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .34),
     inset 0 0 0 1px rgba(255, 255, 255, .045),
     inset 0 -1px 0 rgba(255, 255, 255, .055),
+    inset 0 0 36px rgba(4, 10, 18, .22),
     0 28px 90px rgba(0, 0, 0, .54);
   transform-origin: 50% 48%;
   animation: fillPop 460ms cubic-bezier(.2, .8, .3, 1) both;
@@ -1526,9 +1527,7 @@ button.primary:not(:disabled):active,
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
-  background:
-    radial-gradient(52% 36% at 18% 0%, rgba(255, 255, 255, .15), transparent 72%),
-    linear-gradient(115deg, transparent 60%, rgba(114, 171, 255, .055) 82%, transparent 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08) 0, transparent 110px);
 }
 .fill-head {
   position: relative;
@@ -1541,6 +1540,8 @@ button.primary:not(:disabled):active,
   padding: 0 20px 0 26px;
   border-bottom: 1px solid rgba(255, 255, 255, .09);
   background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .018));
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 .fill-head-title {
   display: flex;
@@ -1697,14 +1698,14 @@ button.primary:not(:disabled):active,
 /* 不支持 backdrop-filter 的浏览器退回可读的烟色实底，不牺牲可用性 */
 @supports not (backdrop-filter: blur(1px)) {
   #panel { background: #11161d; }
-  .fill-frame { background: rgba(10, 16, 27, .94); }
   .fill-side { background: #101824; }
+  .fill-head { background: #101824; }
   #toast, #subtitle { background: #131d2c; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  #panel, .fill-frame, .fill-side, #toast, #subtitle { background: #11161d; }
-  #panel, .fill-frame, .fill-side, #toast, #subtitle {
+  #panel, .fill-side, .fill-head, #toast, #subtitle { background: #11161d; }
+  #panel, .fill-side, .fill-head, #toast, #subtitle {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
